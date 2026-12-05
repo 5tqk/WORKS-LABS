@@ -1,0 +1,239 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────
+// USERS
+// ─────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  name          String?
+  image         String?
+  passwordHash  String?
+  role          Role      @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts  Account[]
+  sessions  Session[]
+  orders    Order[]
+  licenses  License[]
+
+  @@index([email])
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+// Auth.js required tables
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─────────────────────────────────────────
+// PRODUCTS
+// ─────────────────────────────────────────
+
+model Product {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  name        String
+  description String        @db.Text
+  price       Decimal       @db.Decimal(10, 2)
+  category    Category
+  type        ProductType
+  status      ProductStatus @default(DRAFT)
+
+  fileKey     String?
+  fileName    String?
+  fileSize    Int?
+
+  thumbnail   String?
+  screenshots String[]
+
+  version     String?
+  tags        String[]
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  orderItems  OrderItem[]
+  licenses    License[]
+
+  @@index([slug])
+  @@index([category])
+  @@index([status])
+}
+
+enum Category {
+  GAME_SCRIPT
+  BOT
+  MOD
+  DIGITAL_ASSET
+}
+
+enum ProductType {
+  DOWNLOAD
+  LICENSE_KEY
+  DOWNLOAD_AND_KEY
+}
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// ─────────────────────────────────────────
+// ORDERS
+// ─────────────────────────────────────────
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String
+  status          OrderStatus @default(PENDING)
+  totalAmount     Decimal     @db.Decimal(10, 2)
+  currency        String      @default("MAD")
+  paymentProvider String?
+  paymentRef      String?
+  paidAt          DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id])
+  items      OrderItem[]
+  licenses   License[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([paymentRef])
+}
+
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  price     Decimal @db.Decimal(10, 2)
+  quantity  Int     @default(1)
+
+  order   Order   @relation(fields: [orderId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+}
+
+// ─────────────────────────────────────────
+// LICENSES
+// ─────────────────────────────────────────
+
+model License {
+  id               String        @id @default(cuid())
+  userId           String
+  productId        String
+  orderId          String
+  key              String        @unique
+  status           LicenseStatus @default(ACTIVE)
+  downloadCount    Int           @default(0)
+  maxDownloads     Int           @default(5)
+  lastDownloadedAt DateTime?
+  expiresAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id])
+  product   Product    @relation(fields: [productId], references: [id])
+  order     Order      @relation(fields: [orderId], references: [id])
+  downloads Download[]
+
+  @@index([userId])
+  @@index([key])
+  @@index([status])
+}
+
+enum LicenseStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+// ─────────────────────────────────────────
+// DOWNLOADS
+// ─────────────────────────────────────────
+
+model Download {
+  id        String   @id @default(cuid())
+  licenseId String
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  license License @relation(fields: [licenseId], references: [id])
+
+  @@index([licenseId])
+}
+
+// ─────────────────────────────────────────
+// AUDIT LOGS
+// ─────────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  resource   String
+  resourceId String?
+  metadata   Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
