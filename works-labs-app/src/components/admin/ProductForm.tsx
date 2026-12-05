@@ -18,6 +18,9 @@ type ProductFormData = {
   version: string;
   tags: string;
   thumbnail: string;
+  fileKey?: string;
+  fileName?: string;
+  fileSize?: number;
 };
 
 const CATEGORIES = [
@@ -45,6 +48,12 @@ const EMPTY: ProductFormData = {
   status: "DRAFT", version: "", tags: "", thumbnail: "",
 };
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
 export default function ProductForm({
   mode,
   initial,
@@ -53,9 +62,20 @@ export default function ProductForm({
   initial?: Partial<ProductFormData>;
 }) {
   const router = useRouter();
-  const [form, setForm] = useState<ProductFormData>({ ...EMPTY, ...initial });
+  const [form, setForm]       = useState<ProductFormData>({ ...EMPTY, ...initial });
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError]     = useState("");
+
+  // Upload states
+  const [thumbFile, setThumbFile]           = useState<File | null>(null);
+  const [thumbPreview, setThumbPreview]     = useState<string>(initial?.thumbnail ?? "");
+  const [thumbUploading, setThumbUploading] = useState(false);
+
+  const [productFile, setProductFile]           = useState<File | null>(null);
+  const [productUploading, setProductUploading] = useState(false);
+  const [uploadedFile, setUploadedFile]         = useState<{ name: string; size: number } | null>(
+    initial?.fileName ? { name: initial.fileName, size: initial.fileSize ?? 0 } : null
+  );
 
   function set(field: keyof ProductFormData, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -67,6 +87,58 @@ export default function ProductForm({
       name: value,
       slug: mode === "create" ? generateSlug(value) : prev.slug,
     }));
+  }
+
+  function handleThumbSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setThumbFile(file);
+    setThumbPreview(URL.createObjectURL(file));
+  }
+
+  function handleProductFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setProductFile(file);
+  }
+
+  async function uploadThumbnail(productId: string, slug: string): Promise<string | null> {
+    if (!thumbFile) return null;
+    setThumbUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", thumbFile);
+      fd.append("type", "thumbnail");
+      fd.append("productSlug", slug);
+      if (productId) fd.append("productId", productId);
+
+      const res  = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      return data.url as string;
+    } finally {
+      setThumbUploading(false);
+    }
+  }
+
+  async function uploadProductFile(productId: string, slug: string) {
+    if (!productFile) return;
+    setProductUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", productFile);
+      fd.append("type", "product");
+      fd.append("productId", productId);
+      fd.append("productSlug", slug);
+
+      const res  = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      setUploadedFile({ name: data.fileName, size: data.fileSize });
+      setProductFile(null);
+    } finally {
+      setProductUploading(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -91,7 +163,7 @@ export default function ProductForm({
       status:      form.status,
       version:     form.version.trim() || null,
       tags:        form.tags.split(",").map((t) => t.trim()).filter(Boolean),
-      thumbnail:   form.thumbnail.trim() || null,
+      thumbnail:   thumbPreview || form.thumbnail.trim() || null,
     };
 
     try {
@@ -107,12 +179,27 @@ export default function ProductForm({
 
       if (!data.success) {
         setError(data.error ?? "Failed to save product.");
-      } else {
-        router.push("/admin/products");
-        router.refresh();
+        return;
       }
-    } catch {
-      setError("Something went wrong. Please try again.");
+
+      const productId   = data.data.id  ?? form.id!;
+      const productSlug = data.data.slug ?? form.slug;
+
+      // Upload files after product is saved
+      if (thumbFile && !thumbPreview.startsWith("blob:")) {
+        // already a URL, skip
+      } else if (thumbFile) {
+        await uploadThumbnail(productId, productSlug);
+      }
+
+      if (productFile) {
+        await uploadProductFile(productId, productSlug);
+      }
+
+      router.push("/admin/products");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
     }
@@ -138,12 +225,14 @@ export default function ProductForm({
     }
   }
 
+  const needsFile = form.type === "DOWNLOAD" || form.type === "DOWNLOAD_AND_KEY";
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl">
-      {/* Name + Slug */}
+
+      {/* Basic Info */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
         <h2 className="text-white font-semibold mb-1">Basic Info</h2>
-
         <div>
           <label className="block text-sm font-medium text-gray-300 mb-1.5">Product Name *</label>
           <input
@@ -153,7 +242,6 @@ export default function ProductForm({
             className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
           />
         </div>
-
         <div>
           <label className="block text-sm font-medium text-gray-300 mb-1.5">Slug *</label>
           <input
@@ -162,25 +250,22 @@ export default function ProductForm({
             placeholder="fivem-police-script"
             className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
           />
-          <p className="text-xs text-gray-600 mt-1">URL: /products/{form.slug || "..."}</p>
+          <p className="text-xs text-gray-600 mt-1">/products/{form.slug || "..."}</p>
         </div>
-
         <div>
           <label className="block text-sm font-medium text-gray-300 mb-1.5">Description *</label>
           <textarea
             required value={form.description}
             onChange={(e) => set("description", e.target.value)}
-            rows={5}
-            placeholder="Describe the product in detail..."
+            rows={5} placeholder="Describe the product..."
             className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition resize-none"
           />
         </div>
       </div>
 
-      {/* Pricing + Type */}
+      {/* Pricing & Type */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
         <h2 className="text-white font-semibold mb-1">Pricing & Type</h2>
-
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1.5">Price (MAD) *</label>
@@ -201,72 +286,127 @@ export default function ProductForm({
             />
           </div>
         </div>
-
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1.5">Category *</label>
-            <select
-              value={form.category} onChange={(e) => set("category", e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
-            >
+            <select value={form.category} onChange={(e) => set("category", e.target.value)}
+              className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
               {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
             </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1.5">Delivery Type *</label>
-            <select
-              value={form.type} onChange={(e) => set("type", e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
-            >
+            <select value={form.type} onChange={(e) => set("type", e.target.value)}
+              className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
               {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </div>
         </div>
       </div>
 
-      {/* Media + Tags */}
+      {/* Thumbnail */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
-        <h2 className="text-white font-semibold mb-1">Media & Tags</h2>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1.5">Thumbnail URL</label>
-          <input
-            type="url" value={form.thumbnail}
-            onChange={(e) => set("thumbnail", e.target.value)}
-            placeholder="https://..."
-            className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
-          />
-          <p className="text-xs text-gray-600 mt-1">Paste an image URL. File upload coming in Phase 2.</p>
+        <h2 className="text-white font-semibold mb-1">Thumbnail</h2>
+        <div className="flex items-start gap-4">
+          <div className="w-24 h-24 rounded-lg bg-gray-800 border border-gray-700 overflow-hidden shrink-0 flex items-center justify-center text-gray-600">
+            {thumbPreview ? (
+              <img src={thumbPreview} alt="thumbnail" className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-2xl">🖼</span>
+            )}
+          </div>
+          <div className="flex-1">
+            <label className="block">
+              <span className="sr-only">Upload thumbnail</span>
+              <input
+                type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleThumbSelect}
+                className="block w-full text-sm text-gray-400 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer"
+              />
+            </label>
+            <p className="text-xs text-gray-600 mt-1.5">PNG, JPG, WebP — max 5 MB</p>
+            {thumbUploading && <p className="text-xs text-indigo-400 mt-1">Uploading...</p>}
+          </div>
         </div>
-
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1.5">Tags</label>
+          <label className="block text-sm font-medium text-gray-300 mb-1.5">Or paste image URL</label>
           <input
-            type="text" value={form.tags}
-            onChange={(e) => set("tags", e.target.value)}
-            placeholder="fivem, police, roleplay"
-            className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+            type="url" value={thumbFile ? "" : form.thumbnail}
+            onChange={(e) => { set("thumbnail", e.target.value); setThumbPreview(e.target.value); setThumbFile(null); }}
+            placeholder="https://..."
+            disabled={!!thumbFile}
+            className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition disabled:opacity-40"
           />
-          <p className="text-xs text-gray-600 mt-1">Comma-separated.</p>
         </div>
       </div>
 
-      {/* Status */}
+      {/* Product File */}
+      {needsFile && (
+        <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
+          <h2 className="text-white font-semibold mb-1">Product File</h2>
+
+          {uploadedFile ? (
+            <div className="flex items-center justify-between p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
+              <div>
+                <p className="text-green-400 text-sm font-medium">✓ {uploadedFile.name}</p>
+                <p className="text-gray-500 text-xs mt-0.5">{formatBytes(uploadedFile.size)}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setUploadedFile(null); setProductFile(null); }}
+                className="text-xs text-gray-500 hover:text-red-400 transition-colors"
+              >
+                Replace
+              </button>
+            </div>
+          ) : (
+            <div>
+              <label className="block">
+                <input
+                  type="file"
+                  accept=".zip,.rar,.7z,.tar,.gz,.js,.lua,.py,.sql,.exe,.msi"
+                  onChange={handleProductFileSelect}
+                  className="block w-full text-sm text-gray-400 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gray-700 file:text-white hover:file:bg-gray-600 cursor-pointer"
+                />
+              </label>
+              <p className="text-xs text-gray-600 mt-1.5">ZIP, RAR, scripts — max 100 MB. Uploaded after saving.</p>
+              {productFile && (
+                <p className="text-xs text-indigo-400 mt-1">
+                  Ready to upload: {productFile.name} ({formatBytes(productFile.size)})
+                </p>
+              )}
+              {productUploading && (
+                <p className="text-xs text-indigo-400 mt-1 animate-pulse">Uploading file...</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tags */}
+      <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+        <h2 className="text-white font-semibold mb-4">Tags</h2>
+        <input
+          type="text" value={form.tags}
+          onChange={(e) => set("tags", e.target.value)}
+          placeholder="fivem, police, roleplay"
+          className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+        />
+        <p className="text-xs text-gray-600 mt-1">Comma-separated.</p>
+      </div>
+
+      {/* Visibility */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
         <h2 className="text-white font-semibold mb-4">Visibility</h2>
         <div className="flex gap-3">
           {STATUSES.map((s) => (
-            <label
-              key={s.value}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg border cursor-pointer text-sm transition-colors",
-                form.status === s.value
-                  ? "border-indigo-500 bg-indigo-500/10 text-indigo-400"
-                  : "border-gray-700 text-gray-400 hover:border-gray-600"
-              )}
-            >
-              <input
-                type="radio" name="status" value={s.value}
+            <label key={s.value} className={cn(
+              "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg border cursor-pointer text-sm transition-colors",
+              form.status === s.value
+                ? "border-indigo-500 bg-indigo-500/10 text-indigo-400"
+                : "border-gray-700 text-gray-400 hover:border-gray-600"
+            )}>
+              <input type="radio" name="status" value={s.value}
                 checked={form.status === s.value}
                 onChange={() => set("status", s.value)}
                 className="hidden"
@@ -286,28 +426,21 @@ export default function ProductForm({
       {/* Actions */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex gap-3">
-          <button
-            type="submit" disabled={loading}
+          <button type="submit" disabled={loading || thumbUploading || productUploading}
             className={cn(
               "bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors text-sm",
-              loading && "opacity-60 cursor-not-allowed"
-            )}
-          >
+              (loading || thumbUploading || productUploading) && "opacity-60 cursor-not-allowed"
+            )}>
             {loading ? "Saving..." : mode === "create" ? "Create Product" : "Save Changes"}
           </button>
-          <button
-            type="button" onClick={() => router.back()}
-            className="text-gray-400 hover:text-white px-4 py-2.5 rounded-lg text-sm transition-colors"
-          >
+          <button type="button" onClick={() => router.back()}
+            className="text-gray-400 hover:text-white px-4 py-2.5 rounded-lg text-sm transition-colors">
             Cancel
           </button>
         </div>
-
         {mode === "edit" && form.id && (
-          <button
-            type="button" onClick={handleDelete} disabled={loading}
-            className="text-red-400 hover:text-red-300 text-sm transition-colors"
-          >
+          <button type="button" onClick={handleDelete} disabled={loading}
+            className="text-red-400 hover:text-red-300 text-sm transition-colors">
             Archive product
           </button>
         )}
