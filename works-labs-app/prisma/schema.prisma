@@ -3,13 +3,10 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
-
-// ─────────────────────────────────────────
-// USERS
-// ─────────────────────────────────────────
 
 model User {
   id            String    @id @default(cuid())
@@ -21,36 +18,28 @@ model User {
   role          Role      @default(USER)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
-
-  accounts  Account[]
-  sessions  Session[]
-  orders    Order[]
-  licenses  License[]
+  accounts      Account[]
+  licenses      License[]
+  orders        Order[]
+  sessions      Session[]
 
   @@index([email])
 }
 
-enum Role {
-  USER
-  ADMIN
-}
-
-// Auth.js required tables
 model Account {
   id                String  @id @default(cuid())
   userId            String
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  refresh_token     String?
+  access_token      String?
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String? @db.Text
+  id_token          String?
   session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
 }
@@ -60,8 +49,7 @@ model Session {
   sessionToken String   @unique
   userId       String
   expires      DateTime
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model VerificationToken {
@@ -72,39 +60,114 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-// ─────────────────────────────────────────
-// PRODUCTS
-// ─────────────────────────────────────────
-
 model Product {
   id          String        @id @default(cuid())
   slug        String        @unique
   name        String
-  description String        @db.Text
+  description String
   price       Decimal       @db.Decimal(10, 2)
   category    Category
   type        ProductType
   status      ProductStatus @default(DRAFT)
-
   fileKey     String?
   fileName    String?
   fileSize    Int?
-
   thumbnail   String?
   screenshots String[]
-
   version     String?
   tags        String[]
-
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
-
-  orderItems  OrderItem[]
   licenses    License[]
+  orderItems  OrderItem[]
 
   @@index([slug])
   @@index([category])
   @@index([status])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String
+  status          OrderStatus @default(PENDING)
+  totalAmount     Decimal     @db.Decimal(10, 2)
+  currency        String      @default("MAD")
+  paymentProvider String?
+  paymentRef      String?
+  paidAt          DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  licenses        License[]
+  user            User        @relation(fields: [userId], references: [id])
+  items           OrderItem[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([paymentRef])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  price     Decimal @db.Decimal(10, 2)
+  quantity  Int     @default(1)
+  order     Order   @relation(fields: [orderId], references: [id])
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model License {
+  id               String        @id @default(cuid())
+  userId           String
+  productId        String
+  orderId          String
+  key              String        @unique
+  status           LicenseStatus @default(ACTIVE)
+  downloadCount    Int           @default(0)
+  maxDownloads     Int           @default(5)
+  lastDownloadedAt DateTime?
+  expiresAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  downloads        Download[]
+  order            Order         @relation(fields: [orderId], references: [id])
+  product          Product       @relation(fields: [productId], references: [id])
+  user             User          @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([key])
+  @@index([status])
+}
+
+model Download {
+  id        String   @id @default(cuid())
+  licenseId String
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  license   License  @relation(fields: [licenseId], references: [id])
+
+  @@index([licenseId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  resource   String
+  resourceId String?
+  metadata   Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+enum Role {
+  USER
+  ADMIN
 }
 
 enum Category {
@@ -126,31 +189,6 @@ enum ProductStatus {
   ARCHIVED
 }
 
-// ─────────────────────────────────────────
-// ORDERS
-// ─────────────────────────────────────────
-
-model Order {
-  id              String      @id @default(cuid())
-  userId          String
-  status          OrderStatus @default(PENDING)
-  totalAmount     Decimal     @db.Decimal(10, 2)
-  currency        String      @default("MAD")
-  paymentProvider String?
-  paymentRef      String?
-  paidAt          DateTime?
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-
-  user       User        @relation(fields: [userId], references: [id])
-  items      OrderItem[]
-  licenses   License[]
-
-  @@index([userId])
-  @@index([status])
-  @@index([paymentRef])
-}
-
 enum OrderStatus {
   PENDING
   COMPLETED
@@ -158,82 +196,8 @@ enum OrderStatus {
   REFUNDED
 }
 
-model OrderItem {
-  id        String  @id @default(cuid())
-  orderId   String
-  productId String
-  price     Decimal @db.Decimal(10, 2)
-  quantity  Int     @default(1)
-
-  order   Order   @relation(fields: [orderId], references: [id])
-  product Product @relation(fields: [productId], references: [id])
-}
-
-// ─────────────────────────────────────────
-// LICENSES
-// ─────────────────────────────────────────
-
-model License {
-  id               String        @id @default(cuid())
-  userId           String
-  productId        String
-  orderId          String
-  key              String        @unique
-  status           LicenseStatus @default(ACTIVE)
-  downloadCount    Int           @default(0)
-  maxDownloads     Int           @default(5)
-  lastDownloadedAt DateTime?
-  expiresAt        DateTime?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
-
-  user      User       @relation(fields: [userId], references: [id])
-  product   Product    @relation(fields: [productId], references: [id])
-  order     Order      @relation(fields: [orderId], references: [id])
-  downloads Download[]
-
-  @@index([userId])
-  @@index([key])
-  @@index([status])
-}
-
 enum LicenseStatus {
   ACTIVE
   EXPIRED
   REVOKED
-}
-
-// ─────────────────────────────────────────
-// DOWNLOADS
-// ─────────────────────────────────────────
-
-model Download {
-  id        String   @id @default(cuid())
-  licenseId String
-  ip        String?
-  userAgent String?
-  createdAt DateTime @default(now())
-
-  license License @relation(fields: [licenseId], references: [id])
-
-  @@index([licenseId])
-}
-
-// ─────────────────────────────────────────
-// AUDIT LOGS
-// ─────────────────────────────────────────
-
-model AuditLog {
-  id         String   @id @default(cuid())
-  userId     String?
-  action     String
-  resource   String
-  resourceId String?
-  metadata   Json?
-  ip         String?
-  createdAt  DateTime @default(now())
-
-  @@index([userId])
-  @@index([action])
-  @@index([createdAt])
 }
