@@ -20,7 +20,7 @@ export async function createLicense({
   userId,
   productId,
   orderId,
-  maxDownloads = 5,
+  maxDownloads = 1,
   expiresAt,
 }: {
   userId: string;

@@ -124,9 +124,12 @@ model License {
   key              String        @unique
   status           LicenseStatus @default(ACTIVE)
   downloadCount    Int           @default(0)
-  maxDownloads     Int           @default(5)
+  maxDownloads     Int           @default(1)
   lastDownloadedAt DateTime?
   expiresAt        DateTime?
+  hwid             String?       // Hardware ID — locked on first activation
+  hwidLockedAt     DateTime?     // When HWID was first bound
+  note             String?       // Admin note (manual issue reason)
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
   downloads        Download[]
