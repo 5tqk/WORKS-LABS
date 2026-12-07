@@ -5,24 +5,35 @@ export default async function Navbar() {
   const session = await auth();
 
   return (
-    <nav className="bg-gray-950 border-b border-gray-800 sticky top-0 z-50">
+    <header className="sticky top-0 z-50 border-b border-border bg-bg-primary/80 backdrop-blur-xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <Link href="/" className="text-white font-bold text-xl tracking-tight">
-          WORKS <span className="text-indigo-400">LABS</span>
+
+        {/* Logo */}
+        <Link href="/" className="flex items-center gap-2 group">
+          <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center glow-sm group-hover:glow-md transition-all">
+            <span className="text-white text-xs font-black">W</span>
+          </div>
+          <span className="text-white font-bold text-lg tracking-tight">
+            WORKS <span className="text-indigo-400">LABS</span>
+          </span>
         </Link>
-        <div className="flex items-center gap-4">
-          <Link
-            href="/products"
-            className="text-gray-400 hover:text-white text-sm transition-colors"
-          >
+
+        {/* Nav links */}
+        <nav className="hidden md:flex items-center gap-6">
+          <Link href="/products" className="text-sm text-gray-400 hover:text-white transition-colors">
             Products
           </Link>
+        </nav>
+
+        {/* Auth */}
+        <div className="flex items-center gap-3">
           {session?.user ? (
             <>
               <Link
                 href="/dashboard"
-                className="text-gray-400 hover:text-white text-sm transition-colors"
+                className="hidden sm:flex items-center gap-1.5 text-sm text-gray-400 hover:text-white transition-colors"
               >
+                <span className="w-1.5 h-1.5 rounded-full bg-green-400"></span>
                 Dashboard
               </Link>
               <form
@@ -33,7 +44,7 @@ export default async function Navbar() {
               >
                 <button
                   type="submit"
-                  className="text-sm bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition-colors"
+                  className="text-sm text-gray-500 hover:text-gray-300 px-3 py-1.5 rounded-lg border border-border hover:border-gray-600 transition-all"
                 >
                   Sign Out
                 </button>
@@ -43,20 +54,20 @@ export default async function Navbar() {
             <>
               <Link
                 href="/login"
-                className="text-gray-400 hover:text-white text-sm transition-colors"
+                className="text-sm text-gray-400 hover:text-white transition-colors"
               >
                 Sign In
               </Link>
               <Link
                 href="/register"
-                className="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition-colors"
+                className="text-sm bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2 rounded-lg transition-all glow-sm hover:glow-md"
               >
-                Register
+                Get Started
               </Link>
             </>
           )}
         </div>
       </div>
-    </nav>
+    </header>
   );
 }

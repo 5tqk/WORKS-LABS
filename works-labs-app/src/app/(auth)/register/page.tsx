@@ -6,26 +6,26 @@ import { cn } from "@/lib/utils";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [name,     setName]     = useState("");
+  const [email,    setEmail]    = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [error,    setError]    = useState("");
+  const [success,  setSuccess]  = useState(false);
+  const [loading,  setLoading]  = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
+      const res  = await fetch("/api/auth/register", {
+        method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body:    JSON.stringify({ name, email, password }),
       });
       const data = await res.json();
       if (!data.success) {
-        setError(data.error || "Registration failed");
+        setError(data.error || "Registration failed.");
       } else {
         setSuccess(true);
         setTimeout(() => router.push("/login"), 2000);
@@ -38,70 +38,72 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-950 flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
+    <main className="min-h-screen bg-bg-primary flex items-center justify-center px-4">
+      <div className="absolute inset-0 bg-hero-glow pointer-events-none" />
+      <div className="absolute inset-0 bg-grid-pattern bg-grid opacity-50 pointer-events-none" />
+
+      <div className="relative w-full max-w-sm">
         <div className="text-center mb-8">
-          <Link href="/" className="text-white font-bold text-2xl tracking-tight">
-            WORKS <span className="text-indigo-400">LABS</span>
+          <Link href="/" className="inline-flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center glow-sm">
+              <span className="text-white text-sm font-black">W</span>
+            </div>
+            <span className="text-white font-black text-xl">
+              WORKS <span className="text-indigo-400">LABS</span>
+            </span>
           </Link>
-          <h1 className="text-white text-xl font-semibold mt-4">Create your account</h1>
-          <p className="text-gray-400 text-sm mt-1">Start buying digital products today</p>
+          <h1 className="text-white font-bold text-lg mt-5">Create account</h1>
+          <p className="text-gray-500 text-sm mt-1">Start buying in minutes</p>
         </div>
 
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-8">
+        <div className="bg-bg-card border border-border rounded-2xl p-7 shadow-card">
           {success ? (
-            <div className="text-center py-4">
-              <div className="text-green-400 text-4xl mb-3">✓</div>
-              <p className="text-white font-medium">Account created!</p>
-              <p className="text-gray-400 text-sm mt-1">Redirecting to login...</p>
+            <div className="text-center py-6">
+              <div className="w-14 h-14 rounded-full bg-green-500/10 border border-green-500/20 flex items-center justify-center mx-auto mb-4">
+                <svg className="w-7 h-7 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <p className="text-white font-bold mb-1">Account created!</p>
+              <p className="text-gray-500 text-sm">Redirecting to login...</p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1.5">Name</label>
+                <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Name</label>
                 <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  placeholder="Your name"
-                  className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                  type="text" value={name} onChange={(e) => setName(e.target.value)}
+                  required placeholder="Your name" minLength={2}
+                  className="w-full bg-bg-secondary border border-border text-white placeholder-gray-600 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1.5">Email</label>
+                <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Email</label>
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  placeholder="you@example.com"
-                  className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                  type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  required placeholder="you@example.com"
+                  className="w-full bg-bg-secondary border border-border text-white placeholder-gray-600 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1.5">Password</label>
+                <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Password</label>
                 <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  placeholder="Min. 8 characters"
-                  className="w-full bg-gray-800 border border-gray-700 text-white placeholder-gray-500 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                  type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                  required minLength={8} placeholder="Min. 8 characters"
+                  className="w-full bg-bg-secondary border border-border text-white placeholder-gray-600 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
                 />
               </div>
 
               {error && (
-                <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-3 text-red-400 text-sm">
+                <div className="bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3 text-red-400 text-sm">
                   {error}
                 </div>
               )}
 
               <button
-                type="submit"
-                disabled={loading}
+                type="submit" disabled={loading}
                 className={cn(
-                  "w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition-colors text-sm",
+                  "w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl transition-all glow-sm hover:glow-md text-sm",
                   loading && "opacity-60 cursor-not-allowed"
                 )}
               >
@@ -111,9 +113,9 @@ export default function RegisterPage() {
           )}
 
           {!success && (
-            <p className="text-center text-sm text-gray-400 mt-6">
+            <p className="text-center text-sm text-gray-500 mt-6">
               Already have an account?{" "}
-              <Link href="/login" className="text-indigo-400 hover:text-indigo-300 font-medium">
+              <Link href="/login" className="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
                 Sign In
               </Link>
             </p>

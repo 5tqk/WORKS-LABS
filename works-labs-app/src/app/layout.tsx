@@ -6,22 +6,23 @@ import "./globals.css";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "WORKS LABS — Digital Products",
+    default: "WORKS LABS — Premium Digital Products",
     template: "%s | WORKS LABS",
   },
   description:
     "Premium digital products — game scripts, bots, mods and more. Instant delivery after purchase.",
-  keywords: ["game scripts", "fivem scripts", "roblox scripts", "discord bots", "digital products"],
+  keywords: ["game scripts", "fivem scripts", "roblox scripts", "discord bots", "digital products", "works labs"],
   openGraph: {
     type: "website",
     locale: "en_US",
     url: process.env.NEXT_PUBLIC_APP_URL,
     siteName: "WORKS LABS",
-    title: "WORKS LABS — Digital Products",
+    title: "WORKS LABS — Premium Digital Products",
     description: "Premium digital products — instant delivery after purchase.",
   },
   twitter: {
@@ -29,20 +30,13 @@ export const metadata: Metadata = {
     title: "WORKS LABS",
     description: "Premium digital products — instant delivery after purchase.",
   },
-  robots: {
-    index: true,
-    follow: true,
-  },
+  robots: { index: true, follow: true },
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen bg-white font-sans antialiased">
+      <body className="min-h-screen bg-bg-primary font-sans antialiased">
         <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
