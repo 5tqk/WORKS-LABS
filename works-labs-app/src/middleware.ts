@@ -6,5 +6,6 @@ export const { auth: middleware } = NextAuth(authConfig);
 export default middleware;
 
 export const config = {
-  matcher: ["/((?!_next|api/auth|favicon.ico|.*\\..*).*)"],
+  // Exclude Next.js internals, auth API, static files, and public validate endpoint
+  matcher: ["/((?!_next|api/auth|api/validate|favicon.ico|.*\\..*).*)"],
 };

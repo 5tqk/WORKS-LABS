@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { z } from "zod";
 
 const schema = z.object({
-  key:  z.string().regex(/^WLAB-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/),
+  key:  z.string().regex(/^WTSG-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/),
   hwid: z.string().min(8).max(256),
 });
 

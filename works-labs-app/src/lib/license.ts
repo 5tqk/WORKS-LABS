@@ -9,7 +9,7 @@ export function generateLicenseKey(): string {
   const segments = Array.from({ length: 4 }, () =>
     randomBytes(2).toString("hex").toUpperCase()
   );
-  return `WLAB-${segments.join("-")}`;
+  return `WTSG-${segments.join("-")}`;
 }
 
 /**

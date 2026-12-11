@@ -1,8 +1,9 @@
 import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
-const FROM   = process.env.EMAIL_FROM ?? "noreply@works-labs-app.vercel.app";
+const FROM    = process.env.EMAIL_FROM ?? "noreply@works-labs-app.vercel.app";
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://works-labs-app.vercel.app";
+const BRAND   = "WTS X GUSTAVO";
 
 export type OrderItem = {
   name: string;
@@ -67,7 +68,7 @@ export async function sendPurchaseReceipt({
 
     <div style="text-align:center;margin-bottom:32px;">
       <h1 style="color:#ffffff;font-size:24px;font-weight:700;margin:0;">
-        WORKS <span style="color:#818cf8;">LABS</span>
+        WTS X <span style="color:#e63946;">GUSTAVO</span>
       </h1>
     </div>
 
@@ -91,7 +92,7 @@ export async function sendPurchaseReceipt({
         <tfoot>
           <tr style="border-top:1px solid #1f2937;">
             <td colspan="2" style="padding:12px 0;color:#9ca3af;font-size:13px;font-weight:600;">Total</td>
-            <td style="padding:12px 0;color:#818cf8;font-size:16px;font-weight:700;text-align:right;">${totalAmount.toFixed(2)} MAD</td>
+            <td style="padding:12px 0;color:#e63946;font-size:16px;font-weight:700;text-align:right;">${totalAmount.toFixed(2)} MAD</td>
           </tr>
         </tfoot>
       </table>
@@ -100,19 +101,19 @@ export async function sendPurchaseReceipt({
 
       <div style="margin-top:24px;text-align:center;">
         <a href="${APP_URL}/dashboard/licenses"
-           style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-size:14px;font-weight:600;">
+           style="display:inline-block;background:#e63946;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-size:14px;font-weight:600;">
           View My Licenses →
         </a>
       </div>
 
       <p style="color:#4b5563;font-size:12px;text-align:center;margin:24px 0 0;">
         Order ID: ${orderId.slice(-8).toUpperCase()} · 
-        <a href="${APP_URL}/dashboard/purchases" style="color:#6366f1;text-decoration:none;">View all purchases</a>
+        <a href="${APP_URL}/dashboard/purchases" style="color:#e63946;text-decoration:none;">View all purchases</a>
       </p>
     </div>
 
     <p style="color:#374151;font-size:11px;text-align:center;margin-top:24px;">
-      WORKS LABS · Digital Products
+      WTS X GUSTAVO · Digital Products
     </p>
   </div>
 </body>
@@ -122,7 +123,7 @@ export async function sendPurchaseReceipt({
     const { data, error } = await resend.emails.send({
       from:    FROM,
       to:      [to],
-      subject: `Your purchase is confirmed — WORKS LABS`,
+      subject: `Your purchase is confirmed — WTS X GUSTAVO`,
       html,
     });
 
@@ -154,7 +155,7 @@ export async function sendPasswordResetEmail({
   <div style="max-width:480px;margin:40px auto;padding:0 16px;">
     <div style="text-align:center;margin-bottom:32px;">
       <h1 style="color:#ffffff;font-size:24px;font-weight:700;margin:0;">
-        WORKS <span style="color:#818cf8;">LABS</span>
+        WTS X <span style="color:#e63946;">GUSTAVO</span>
       </h1>
     </div>
     <div style="background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;text-align:center;">
@@ -163,7 +164,7 @@ export async function sendPasswordResetEmail({
         Click the button below to reset your password. This link expires in 1 hour.
       </p>
       <a href="${resetUrl}"
-         style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:8px;font-size:14px;font-weight:600;">
+         style="display:inline-block;background:#e63946;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:8px;font-size:14px;font-weight:600;">
         Reset Password
       </a>
       <p style="color:#4b5563;font-size:12px;margin:24px 0 0;">
@@ -178,7 +179,7 @@ export async function sendPasswordResetEmail({
     const { data, error } = await resend.emails.send({
       from:    FROM,
       to:      [to],
-      subject: "Reset your WORKS LABS password",
+      subject: "Reset your WTS X GUSTAVO password",
       html,
     });
     if (error) return { success: false, error };
